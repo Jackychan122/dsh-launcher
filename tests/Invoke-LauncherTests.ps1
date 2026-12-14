@@ -253,7 +253,7 @@ function Get-ServerStart([int]$logMark) {
 function Get-DeadLaunchProblem([int]$logMark) {
     # what must hold after a launch against a server that died while booting: the launcher has given
     # up with an error that quotes the server, and has not opened a window for it
-    Start-Sleep -Seconds 3                                  # a window, had one been opened, would be there by now
+    Wait-Settled
     $problems = @()
     if (@(Get-LauncherProcess).Count -gt 0) { $problems += 'the launcher is still waiting for a server that died' }
     if (@(Get-AppWindows).Count -gt 0) { $problems += 'a window was opened for a server that never served' }
@@ -269,6 +269,21 @@ function Get-DeadLaunchProblem([int]$logMark) {
 
 function Save-Screenshot([object]$window, [string]$path) {
     [DshLauncher.Tests.WindowProbe]::Capture($window.Handle, $path)
+}
+
+# Waits until the instance has settled: one launcher, one server, one window, steady for two
+# seconds. A handover between two launcher instances is allowed to take a moment, so a fixed sleep
+# would sometimes look at the wrong moment.
+function Wait-Settled {
+    $deadline = (Get-Date).AddSeconds(25)
+    $stableSince = $null
+    while ((Get-Date) -lt $deadline) {
+        if (@(Get-LauncherProcess).Count -eq 1 -and @(Get-ServerProcess).Count -eq 1 -and @(Get-AppWindows).Count -eq 1) {
+            if (-not $stableSince) { $stableSince = Get-Date }
+            elseif ((New-TimeSpan $stableSince (Get-Date)).TotalSeconds -ge 2) { return }
+        } else { $stableSince = $null }
+        Start-Sleep -Milliseconds 400
+    }
 }
 
 # ------------------------------------------------------------------ bookkeeping
@@ -299,7 +314,7 @@ function Invoke-Once([string]$name, [string]$expect = '', [string]$absent = '') 
     [void](Start-Launcher)
     $ready = Wait-Ready 90
     if ($ready -lt 0) { Add-Result $name @('never became ready') $ready -1; Remove-TestProcess; return }
-    Start-Sleep -Seconds 3                                  # give the monitor a moment to settle
+    Wait-Settled
     $problems = @(Get-Problem $logMark $expect $absent)
     Close-App
     $stopped = Wait-Stopped 45
@@ -308,7 +323,7 @@ function Invoke-Once([string]$name, [string]$expect = '', [string]$absent = '') 
 }
 # Checks the settled state, closes the window and checks that everything stops.
 function Complete-Scenario([string]$scenario, [int]$logMark, [double]$ready, [string]$expect = '', [string]$absent = '') {
-    Start-Sleep -Seconds 3                                  # give the monitor a moment to settle
+    Wait-Settled
     $problems = @(Get-Problem $logMark $expect $absent)
     Close-App
     $stopped = Wait-Stopped 45
@@ -434,7 +449,7 @@ try {
             $ready = Wait-Ready 60
             if ($ready -lt 0) { Add-Result $name @('the first launch never became ready') $ready -1; Remove-TestProcess; continue }
             foreach ($server in @(Get-ServerProcess)) { Stop-ProcessTree $server.ProcessId }
-            Start-Sleep -Seconds 3
+            Wait-Settled
             if (@(Get-AppWindows).Count -ne 1) { Add-Result $name @('the window did not stay open when the server died') $ready -1; Remove-TestProcess; continue }
 
             Reset-Tracking
@@ -456,7 +471,7 @@ try {
             [void](Start-Launcher)
             $ready = Wait-Ready 90
             if ($ready -lt 0) { Add-Result $name @('never became ready') $ready -1; Remove-TestProcess; continue }
-            Start-Sleep -Seconds 3
+            Wait-Settled
             $problems = @(Get-Problem $logMark 'does not accept --no-open')
             $starts = @(Get-ServerStart $logMark)
             if ($starts.Count -ne 2) { $problems += "the server was started $($starts.Count) times, not twice" }
@@ -472,7 +487,7 @@ try {
             [void](Start-Launcher)
             $ready = Wait-Ready 90
             if ($ready -lt 0) { Add-Result 'dsh without --no-open, launched again' @('never became ready') $ready -1; Remove-TestProcess; continue }
-            Start-Sleep -Seconds 3
+            Wait-Settled
             $problems = @(Get-Problem $logMark '' '--no-open')
             $starts = @(Get-ServerStart $logMark)
             if ($starts.Count -ne 1) { $problems += "the server was started $($starts.Count) times, not once" }
@@ -490,7 +505,7 @@ try {
             [void](Start-Launcher)
             $ready = Wait-Ready 90
             if ($ready -lt 0) { Add-Result $name @('never became ready') $ready -1; Remove-TestProcess; continue }
-            Start-Sleep -Seconds 3
+            Wait-Settled
             $problems = @(Get-Problem $logMark '')
             if ((Get-RecordedUrl) -match '/other/') { $problems += 'another entry point was opened instead of the web UI' }
             Close-App
@@ -558,7 +573,7 @@ try {
             [void](Start-Launcher)
             $ready = Wait-Ready 90
             if ($ready -lt 0) { Add-Result $name @('never became ready') $ready -1; Remove-TestProcess; continue }
-            Start-Sleep -Seconds 3
+            Wait-Settled
             # the user's arguments come last, whatever the launcher's own are
             $problems = @(Get-Problem $logMark ('opening the app window: .*--window-size=777,555$'))
             if (@(Get-NewLogLine $logMark | Where-Object { $_ -match 'opening the app window: .*--disable-background-mode' }).Count -eq 0) {

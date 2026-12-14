@@ -59,9 +59,43 @@ namespace DshLauncher
         {
             if (BrowserExe == null) return;                            // a plain browser tab cannot be watched
 
+            bool startedOver = false;
+            if (adoptedWindow)
+            {
+                adoptedWindow = false;
+                // This launch adopted a window that may have been closing: give it a moment to
+                // prove it is staying. If it closes after all, open a window of our own (once),
+                // rather than leave the user who clicked the icon again with nothing.
+                DateTime settled = DateTime.UtcNow.AddSeconds(4);
+                while (DateTime.UtcNow < settled)
+                {
+                    if (FindAppWindows(ScanBrowserProcesses()).Count == 0)
+                    {
+                        Log.Info("the window that was adopted closed after all; starting over");
+                        try { UnderStartupLock(delegate { StartOrShow(); }); }
+                        catch { StopOwnedServer(); throw; }          // never a server with no window behind it
+                        startedOver = true;
+                        break;
+                    }
+                    Thread.Sleep(400);
+                }
+                if (!startedOver)
+                {
+                    Log.Info("another launcher instance is already watching the window");
+                    return;
+                }
+            }
+
             bool acquired;
             using (Mutex monitor = new Mutex(true, Settings.MonitorMutex, out acquired))
             {
+                if (!acquired && startedOver)
+                {
+                    // The instance whose window closed is on its way out too; give it a moment to
+                    // finish, so that this one does not leave the new window without a watcher.
+                    try { acquired = monitor.WaitOne(TimeSpan.FromSeconds(15)); }
+                    catch (AbandonedMutexException) { acquired = true; }
+                }
                 if (!acquired) { Log.Info("another launcher instance is already watching the window"); return; }
                 try
                 {

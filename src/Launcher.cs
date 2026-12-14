@@ -8,6 +8,10 @@ namespace DshLauncher
     // One launch: start (or adopt) the server, open the window, then watch the window.
     internal static partial class Launcher
     {
+        // Set when this launch brought an already open window forward instead of opening its own:
+        // that window may have been on its way out, and the user must not be left with nothing.
+        private static bool adoptedWindow;
+
         // Everything that starts, adopts or stops the server runs while holding the startup mutex, so a
         // quick close-and-reopen can neither run two servers at once nor stop the wrong one.
         internal static void Run()
@@ -77,7 +81,7 @@ namespace DshLauncher
                 // That window may just have been closed and still be on screen: make sure the user is
                 // not left with nothing.
                 Thread.Sleep(600);
-                if (FindAppWindows(ScanBrowserProcesses()).Count > 0) return;
+                if (FindAppWindows(ScanBrowserProcesses()).Count > 0) { adoptedWindow = true; return; }
                 Log.Info("that window was on its way out; starting over");
                 open.Clear();
             }

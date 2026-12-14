@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-15
+
+### Fixed
+
+- The scripts run under PowerShell 7 as well as Windows PowerShell. The window probe and the icon
+  drawing named a drawing assembly that only Windows PowerShell has; they now take the assemblies
+  from the runtime that is there. Found by CI, which runs both.
+- The window is given two minutes to appear instead of one: on a busy machine the browser's first
+  window took just over a minute. The behaviour suite prints the launcher's log when a scenario
+  fails, so that the next such case shows why.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added
@@ -30,5 +41,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   push, a weekly check against the `latest` and `next` releases on npm, and releases built from
   `v*` tags.
 
-[Unreleased]: https://github.com/Jackychan122/dsh-launcher/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Jackychan122/dsh-launcher/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Jackychan122/dsh-launcher/releases/tag/v1.0.1
 [1.0.0]: https://github.com/Jackychan122/dsh-launcher/releases/tag/v1.0.0

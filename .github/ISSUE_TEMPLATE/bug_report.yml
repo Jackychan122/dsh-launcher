@@ -1,0 +1,65 @@
+name: Bug report
+description: Something does not work the way the README says it does.
+title: ''
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. The two logs named below answer most questions.
+        A security problem does not belong here: see [SECURITY.md](https://github.com/Jackychan122/dsh-launcher/blob/main/SECURITY.md).
+  - type: input
+    id: launcher
+    attributes:
+      label: DSH Launcher version
+      description: The file version of DSHLauncher.exe (Properties, Details), or the commit you built from.
+    validations:
+      required: true
+  - type: input
+    id: dsh
+    attributes:
+      label: DeepSeek Harness version
+      description: 'The output of: npm list -g @deepseek-ai/dsh'
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version, and how it is installed
+      description: 'The output of: node --version. And whether it comes from nvm-windows, Volta, fnm or a plain installer.'
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: 'For example: Windows 11 24H2. (`winver` shows it.)'
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, in your own words, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: From starting the launcher to the problem. A fresh start counts as step one.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: 'The last lines of `launcher.log` and `server.log` from the data directory, in a code block. `server.log` can contain the token of the launch: remove anything after `token=` before posting.'
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else
+      description: A screenshot when the window showed something odd, or what `dsh web` prints in a terminal.

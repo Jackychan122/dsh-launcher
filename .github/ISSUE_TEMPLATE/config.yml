@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/Jackychan122/dsh-launcher/security/advisories/new
+    about: Please report it privately, as SECURITY.md says. Not in an issue.
+  - name: DeepSeek Harness does something wrong
+    url: https://github.com/deepseek-ai/deepseek-harness/issues
+    about: The launcher only starts the harness and shows its page. What the harness does is for its own repository, and it helps to check there first whether `dsh web` in a terminal shows the same.

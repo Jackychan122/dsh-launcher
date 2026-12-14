@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-14
+
+### Added
+
+- `DSHLauncher.exe`: starts the `dsh` of the npm package `@deepseek-ai/dsh` as a server, shows it
+  in a Chrome or Edge app window, and stops the server when the window is closed. A quick reopen
+  reuses the server that is still running; a second start brings the open window to the front.
+- Works with any release of DeepSeek Harness without naming one. The entry point and the Node.js
+  requirement are read from the installed package; the address is taken from whatever `dsh web`
+  prints; an option a release does not know (`--no-open`) is dropped after one refused start; the
+  window opens only once the server serves on the address it announced. Verified against
+  0.2.2-rc.5, 0.3.0-rc.1 and 0.3.0-rc.2.
+- Node.js is taken from the `PATH` when it can run the installed `dsh`, otherwise from the folders
+  of nvm-windows, Volta or fnm: the newest one that satisfies `engines.node`.
+- `install.ps1` with a Start Menu entry, an optional name and icon, and a build on the machine;
+  `uninstall.ps1`, which takes a running app with it when given `-Force`; the options `--quit`,
+  `--no-dialogs` and `--help`; and `DSH_LAUNCHER_BROWSER_ARGS`, for a machine whose browser
+  window needs an argument of its own.
+- Tests: unit tests, a behaviour suite against a double of `dsh web`, a check of the installer and
+  the uninstaller, and a compatibility check against real releases. GitHub Actions: CI on every
+  push, a weekly check against the `latest` and `next` releases on npm, and releases built from
+  `v*` tags.
+
+[Unreleased]: https://github.com/Jackychan122/dsh-launcher/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Jackychan122/dsh-launcher/releases/tag/v1.0.0

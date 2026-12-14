@@ -1,0 +1,29 @@
+name: Feature request
+description: Something the launcher should do, or do differently.
+title: ''
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation, and what is in the way of it. A fix for a problem is easier to find than a fix for a missing feature.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: If you have an idea of how it could work, say so. Other ways of solving the same problem are welcome too.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What did you try?
+      description: What you do now instead, and what is wrong with that.
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Before sending
+      options:
+        - label: This is about the launcher (starting, showing and stopping the harness), not about what DeepSeek Harness itself does.
+          required: true

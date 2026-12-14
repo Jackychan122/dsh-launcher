@@ -11,5 +11,5 @@ using System.Reflection;
 
 // The file version is the released version with a fourth zero. It is also the version shown in
 // Explorer, in the release zip name and in CHANGELOG.md: change all of them together.
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyFileVersion("1.0.2.0")]

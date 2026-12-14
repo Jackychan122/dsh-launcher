@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-15
+
 ### Added
 
 - `DSH_LAUNCHER_BROWSER` names the browser to show the window in (a path, or `chrome` or `edge`), so
@@ -17,6 +19,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Closing the app window closes the browser as well. Edge otherwise keeps a background process with
   the app's profile alive, which a relaunch then meets with a window that sometimes never appears.
+- Starting the app again while its window is still closing no longer leaves nothing behind. The
+  launch adopts the open window only once it has settled, and opens a window of its own when the
+  adopted one closes after all. The behaviour suite waits for the settled state, and prints the
+  launcher's log and what is still running when a scenario fails.
 - The installer test reads the version it expects from `src\AssemblyInfo.cs` instead of naming one.
 
 ## [1.0.1] - 2026-12-15
@@ -53,6 +59,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   push, a weekly check against the `latest` and `next` releases on npm, and releases built from
   `v*` tags.
 
-[Unreleased]: https://github.com/Jackychan122/dsh-launcher/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/Jackychan122/dsh-launcher/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/Jackychan122/dsh-launcher/releases/tag/v1.0.2
 [1.0.1]: https://github.com/Jackychan122/dsh-launcher/releases/tag/v1.0.1
 [1.0.0]: https://github.com/Jackychan122/dsh-launcher/releases/tag/v1.0.0

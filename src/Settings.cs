@@ -14,9 +14,11 @@ namespace DshLauncher
         internal const string WindowClass = "Chrome_WidgetWin_1";
         internal const int DefaultPort = 3080;
 
-        // How long a server may take to print its URL, and how long the browser may take to show the window.
+        // How long a server may take to print its URL, and how long the browser may take to show the
+        // window. A browser on a busy machine (a CI runner with a second job next to it) has been
+        // seen to need more than a minute for its first window; giving up at 60 s was too soon.
         internal static readonly TimeSpan BootTimeout = TimeSpan.FromSeconds(240);
-        internal static readonly TimeSpan WindowTimeout = TimeSpan.FromSeconds(60);
+        internal static readonly TimeSpan WindowTimeout = TimeSpan.FromSeconds(120);
 
         internal static readonly string ExeDirectory = AppDomain.CurrentDomain.BaseDirectory;
         internal static readonly string DataDirectory = ResolveDataDirectory();

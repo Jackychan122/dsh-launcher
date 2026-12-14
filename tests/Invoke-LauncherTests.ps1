@@ -278,6 +278,11 @@ function Add-Result([string]$scenario, [string[]]$problems, [double]$ready, [dou
         Scenario = $scenario; Outcome = $outcome; 'Ready (s)' = $ready; 'Stop (s)' = $stopped; Detail = ($detail -join ' | ')
     })
     Say ('{0,-56} {1}' -f $scenario, $outcome)
+    if ($outcome -eq 'FAIL') {
+        # what the launcher did, for the next time this happens on a machine that is not this one
+        Get-Content -LiteralPath $launcherLog -ErrorAction SilentlyContinue | Select-Object -Last 35 |
+            ForEach-Object { Say ('      ' + ($_ -replace 'token=\S+', 'token=[hidden]')) }
+    }
 }
 # Launches, checks the settled state, closes the window and checks that everything stops.
 function Invoke-Once([string]$name, [string]$expect = '', [string]$absent = '') {

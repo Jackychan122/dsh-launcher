@@ -1,0 +1,12 @@
+{
+  "name": "@deepseek-ai/dsh",
+  "version": "0.0.0-test-double",
+  "private": true,
+  "description": "Test double for the @deepseek-ai/dsh CLI, used by the DSH Launcher test-suite",
+  "bin": {
+    "dsh": "lib/bin.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

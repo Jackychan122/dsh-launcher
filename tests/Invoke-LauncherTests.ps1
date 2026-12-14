@@ -559,10 +559,14 @@ try {
             $ready = Wait-Ready 90
             if ($ready -lt 0) { Add-Result $name @('never became ready') $ready -1; Remove-TestProcess; continue }
             Start-Sleep -Seconds 3
-            $problems = @(Get-Problem $logMark ('opening the app window: .*--disable-features=Translate --window-size=777,555$'))
+            # the user's arguments come last, whatever the launcher's own are
+            $problems = @(Get-Problem $logMark ('opening the app window: .*--window-size=777,555$'))
+            if (@(Get-NewLogLine $logMark | Where-Object { $_ -match 'opening the app window: .*--disable-background-mode' }).Count -eq 0) {
+                $problems += 'the browser is not told to close with its window'
+            }
             $browsers = @(Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object {
                 $_.CommandLine -and $_.CommandLine.IndexOf($browserProfileMarker, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
-            if (@($browsers | Where-Object { $_.CommandLine -match '--disable-features=Translate --window-size=777,555' }).Count -eq 0) {
+            if (@($browsers | Where-Object { $_.CommandLine -match '--window-size=777,555' }).Count -eq 0) {
                 $problems += 'the browser was not started with the extra arguments after the launcher''s own'
             }
             Close-App

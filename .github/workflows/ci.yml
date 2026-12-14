@@ -1,0 +1,71 @@
+# Lint, unit tests, build, a smoke test and the behaviour suite: on every push to main, on every
+# pull request, and on demand. Each shell of PowerShell that the scripts promise to run under gets
+# a runner of its own.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.shell }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+
+      # Only the test double of `dsh web` is a Node.js program; the launcher itself needs none.
+      - name: Install Node.js for the test double
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6.5.0
+        with:
+          node-version: '24'
+
+      - name: Lint the PowerShell scripts
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          ./tools/Invoke-Lint.ps1
+
+      - name: Unit tests
+        run: ./tests/Invoke-UnitTests.ps1
+
+      - name: Build
+        run: ./build.ps1
+
+      # The launcher, pointed at a dsh that is not there, must say so in the log and exit with 1,
+      # without a message box and without starting anything.
+      - name: Smoke test
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP 'dsh-launcher-smoke'
+          $env:DSH_LAUNCHER_DATA = $data
+          $env:DSH_LAUNCHER_DSH_BIN = Join-Path $env:RUNNER_TEMP 'no-such-dsh\bin.js'
+          $launcher = Start-Process -FilePath .\out\DSHLauncher.exe -ArgumentList '--no-dialogs' -PassThru -Wait
+          $log = Get-Content -LiteralPath (Join-Path $data 'launcher.log') -Raw
+          Write-Host $log
+          if ($launcher.ExitCode -ne 1) { throw "The launcher exited with $($launcher.ExitCode), not 1." }
+          if ($log -notmatch 'DSH_LAUNCHER_DSH_BIN points to') { throw 'The log does not say what was wrong.' }
+
+      # Opens and closes real browser windows. Needs no DeepSeek Harness: it runs against the double.
+      - name: Behaviour tests
+        run: ./tests/Invoke-LauncherTests.ps1
+
+      # The installer and the uninstaller, on a scratch installation of their own.
+      - name: Install and uninstall
+        run: ./tests/Invoke-InstallTests.ps1

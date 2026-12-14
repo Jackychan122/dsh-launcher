@@ -1,0 +1,14 @@
+# The actions are the only dependencies of this repository, and each is pinned to a commit. A
+# dependabot pull request moves the commit; the comment behind it says which version that is, and
+# has to move with it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']

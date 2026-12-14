@@ -1,0 +1,47 @@
+# A tag vX.Y.Z builds DSHLauncher.exe from that commit and publishes it as a release, with the
+# notes from CHANGELOG.md. The launcher is not signed; the SHA-256 of the zip is in the notes.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.ref_name }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+
+      - name: Check that the tag names the version in the sources
+        shell: pwsh
+        run: ./tools/Test-ReleaseTag.ps1 -Tag $env:TAG
+
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Package
+        shell: pwsh
+        run: >-
+          Compress-Archive
+          -Path out\DSHLauncher.exe, LICENSE, README.md, README.zh-Hant.md
+          -DestinationPath "dsh-launcher-$env:TAG.zip"
+
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "dsh-launcher-$env:TAG.zip"
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          $notes = @(./tools/Get-ReleaseNotes.ps1 -Tag $env:TAG) + '' + "SHA-256 of the zip: ``$hash``"
+          Set-Content -LiteralPath notes.md -Value $notes
+          gh release create $env:TAG $zip --title $env:TAG --notes-file notes.md --verify-tag

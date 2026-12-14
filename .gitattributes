@@ -1,0 +1,15 @@
+# Text files are stored with LF and checked out with the line endings each platform uses.
+* text=auto
+
+# Windows-only files: always CRLF (Windows PowerShell 5.1 and the in-box C# compiler expect them).
+*.cs        text eol=crlf
+*.ps1       text eol=crlf
+*.psm1      text eol=crlf
+*.manifest  text eol=crlf
+*.yml       text eol=crlf
+*.yaml      text eol=crlf
+*.cmd       text eol=crlf
+*.bat       text eol=crlf
+
+*.ico       binary
+*.png       binary

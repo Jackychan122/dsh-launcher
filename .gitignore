@@ -1,0 +1,19 @@
+# Build output
+out/
+bin/
+obj/
+
+# The launcher's data directory (logs, pid/url files, browser profile), created next to the exe
+data/
+
+# Editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+
+# Windows
+Thumbs.db
+Desktop.ini

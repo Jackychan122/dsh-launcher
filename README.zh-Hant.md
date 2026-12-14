@@ -129,6 +129,7 @@ cd dsh-launcher
 | `DSH_LAUNCHER_PORT` | `3080` | 伺服器的 port。 |
 | `DSH_LAUNCHER_DSH_BIN` | 透過 npm 尋找 | 要使用的 dsh：它的資料夾、它的 `package.json`，或它的 `dsh` 指令背後的程式。 |
 | `DSH_LAUNCHER_BROWSER_ARGS` | 無 | 給瀏覽器視窗的額外參數，接在啟動器自己的參數之後，給有需要的機器：`--disable-gpu`、`--force-device-scale-factor=1.25`。 |
+| `DSH_LAUNCHER_BROWSER` | Chrome，或預設瀏覽器是 Edge 時用 Edge | 用哪個瀏覽器顯示視窗：一個路徑，或 `chrome`、`edge`。 |
 | `DSH_LAUNCHER_DATA` | `<exe 所在資料夾>\data` | 日誌、pid 檔與瀏覽器設定檔的存放處。 |
 
 ## DeepSeek Harness 各版本

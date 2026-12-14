@@ -176,6 +176,7 @@ for the test-suite:
 | `DSH_LAUNCHER_PORT` | `3080` | Port for the server. |
 | `DSH_LAUNCHER_DSH_BIN` | found through npm | The dsh to use: its folder, its `package.json`, or the script behind its `dsh` command. |
 | `DSH_LAUNCHER_BROWSER_ARGS` | none | More arguments for the browser window, appended to the launcher's own, for a machine that needs one: `--disable-gpu`, `--force-device-scale-factor=1.25`. |
+| `DSH_LAUNCHER_BROWSER` | Chrome, or Edge when Edge is the default | The browser to show the window in: a path, or `chrome` or `edge`. |
 | `DSH_LAUNCHER_DATA` | `<exe folder>\data` | Where logs, the pid file and the browser profile live. |
 
 ## DeepSeek Harness releases

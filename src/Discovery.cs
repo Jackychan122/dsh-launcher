@@ -264,6 +264,25 @@ namespace DshLauncher
                 Path.Combine(programFiles, @"Microsoft\Edge\Application\msedge.exe") };
             List<List<string>> order = new List<List<string>> { chrome, edge };
 
+            // DSH_LAUNCHER_BROWSER: a browser the user named (a path, or "chrome"/"edge"). It lets a
+            // machine with both installed be tried against the other one as well.
+            string forced = Environment.GetEnvironmentVariable("DSH_LAUNCHER_BROWSER");
+            if (!string.IsNullOrEmpty(forced))
+            {
+                List<string> paths = new List<string>();
+                if (forced.Equals("chrome", StringComparison.OrdinalIgnoreCase)) paths = chrome;
+                else if (forced.Equals("edge", StringComparison.OrdinalIgnoreCase) || forced.Equals("msedge", StringComparison.OrdinalIgnoreCase)) paths = edge;
+                else paths.Add(forced);
+                foreach (string path in paths)
+                    if (File.Exists(path))
+                    {
+                        BrowserExe = path;
+                        Log.Info("browser: " + BrowserExe + " (DSH_LAUNCHER_BROWSER)");
+                        return;
+                    }
+                throw new LauncherException("DSH_LAUNCHER_BROWSER names a browser that is not there:\r\n\r\n" + forced);
+            }
+
             try
             {
                 string progId = Convert.ToString(Registry.GetValue(

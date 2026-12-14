@@ -7,6 +7,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `DSH_LAUNCHER_BROWSER` names the browser to show the window in (a path, or `chrome` or `edge`), so
+  a machine with both installed can be tried with the other one. The behaviour suite takes a
+  `-Browser` for the same reason.
+
+### Fixed
+
+- Closing the app window closes the browser as well. Edge otherwise keeps a background process with
+  the app's profile alive, which a relaunch then meets with a window that sometimes never appears.
+- The installer test reads the version it expects from `src\AssemblyInfo.cs` instead of naming one.
+
 ## [1.0.1] - 2026-12-15
 
 ### Fixed

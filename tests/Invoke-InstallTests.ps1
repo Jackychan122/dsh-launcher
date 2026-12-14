@@ -67,7 +67,8 @@ try {
     foreach ($file in 'uninstall.ps1', 'README.md', 'LICENSE', 'install.json') { Check (Test-Path -LiteralPath (Join-Path $install $file)) "$file is there" }
     $manifest = Get-Content -LiteralPath (Join-Path $install 'install.json') -Raw | ConvertFrom-Json
     Write-Host "      install.json: $($manifest | ConvertTo-Json -Compress)"
-    Check ($manifest.version -eq '1.0.0.0' -and $manifest.appName -eq $name -and $manifest.exe -eq $exe) 'install.json says what was installed, and where'
+    $expectedVersion = [regex]::Match((Get-Content -LiteralPath (Join-Path $Repository 'src\AssemblyInfo.cs') -Raw), 'AssemblyFileVersion\("([^"]+)"\)').Groups[1].Value
+    Check ($manifest.version -eq $expectedVersion -and $manifest.appName -eq $name -and $manifest.exe -eq $exe) 'install.json says what was installed, and where'
     $shortcut = Join-Path $programs ($name + '.lnk')
     Check (Test-Path -LiteralPath $shortcut) 'the shortcut is in the Start Menu'
     $shell = New-Object -ComObject WScript.Shell

@@ -24,6 +24,7 @@ namespace DshLauncher
             "  DSH_LAUNCHER_PORT      server port, default 3080\r\n" +
             "  DSH_LAUNCHER_DSH_BIN   the dsh to use when it is not found: its folder, its package.json or its dsh script\r\n" +
             "  DSH_LAUNCHER_BROWSER_ARGS  more arguments for the browser window, appended to the launcher's own\r\n" +
+            "  DSH_LAUNCHER_BROWSER   a browser to use: a path, or \"chrome\" or \"edge\"\r\n" +
             "  DSH_LAUNCHER_DATA      data directory, default <exe folder>\\data";
 
         [STAThread]

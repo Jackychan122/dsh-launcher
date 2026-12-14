@@ -19,6 +19,9 @@
     For the reopen scenario: the seconds between closing the window and starting the launcher again.
 .PARAMETER ScreenshotDirectory
     When given, a picture of the splash window is saved there, for the documentation.
+.PARAMETER Browser
+    Force the browser the window is opened in ('chrome' or 'edge'), instead of the default choice.
+    Edge and Chrome do not close the same way, so a scenario that passes with one can fail with the other.
 .EXAMPLE
     .\tests\Invoke-LauncherTests.ps1
 .EXAMPLE
@@ -31,7 +34,8 @@ param(
     [string[]]$Scenarios = @('reopen', 'double-launch', 'cancel-splash', 'launch-during-boot', 'adopt-booting-server', 'dead-window',
         'dsh-legacy', 'dsh-entries', 'dsh-relocated', 'dsh-announces-early', 'dsh-dies-after-url', 'browser-args'),
     [double[]]$ReopenDelays = @(0, 0.7, 1.5, 3, 5),
-    [string]$ScreenshotDirectory = ''
+    [string]$ScreenshotDirectory = '',
+    [ValidateSet('', 'chrome', 'edge')][string]$Browser = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -67,11 +71,12 @@ $serverLog = Join-Path $dataDirectory 'server.log'
 $browserProfileMarker = Join-Path $dataDirectory 'browser-'
 
 $savedEnvironment = @{}
-foreach ($name in @('DSH_LAUNCHER_PORT', 'DSH_LAUNCHER_DATA', 'DSH_LAUNCHER_DSH_BIN', 'DSH_LAUNCHER_BROWSER_ARGS', 'MOCK_DSH_BOOT_MS', 'MOCK_DSH_STYLE', 'MOCK_DSH_LISTEN_DELAY_MS')) {
+foreach ($name in @('DSH_LAUNCHER_PORT', 'DSH_LAUNCHER_DATA', 'DSH_LAUNCHER_DSH_BIN', 'DSH_LAUNCHER_BROWSER_ARGS', 'DSH_LAUNCHER_BROWSER', 'MOCK_DSH_BOOT_MS', 'MOCK_DSH_STYLE', 'MOCK_DSH_LISTEN_DELAY_MS')) {
     $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 [Environment]::SetEnvironmentVariable('DSH_LAUNCHER_PORT', "$port", 'Process')
 [Environment]::SetEnvironmentVariable('DSH_LAUNCHER_DATA', $dataDirectory, 'Process')
+if ($Browser) { [Environment]::SetEnvironmentVariable('DSH_LAUNCHER_BROWSER', $Browser, 'Process') }
 
 $script:serversSeen = 0            # the most servers that existed at any one moment
 $script:windowsBeforeServer = 0    # how often a window was there while the server had not announced its URL
@@ -279,7 +284,10 @@ function Add-Result([string]$scenario, [string[]]$problems, [double]$ready, [dou
     })
     Say ('{0,-56} {1}' -f $scenario, $outcome)
     if ($outcome -eq 'FAIL') {
-        # what the launcher did, for the next time this happens on a machine that is not this one
+        # what the launcher did, and what was still there, for the next time this happens on a
+        # machine that is not this one
+        Say ('      still here: {0} launcher(s), {1} server(s), {2} app window(s), {3} browser process(es)' -f
+            @(Get-LauncherProcess).Count, @(Get-ServerProcess).Count, @(Get-AppWindows).Count, (Get-BrowserProcessId).Count)
         Get-Content -LiteralPath $launcherLog -ErrorAction SilentlyContinue | Select-Object -Last 35 |
             ForEach-Object { Say ('      ' + ($_ -replace 'token=\S+', 'token=[hidden]')) }
     }

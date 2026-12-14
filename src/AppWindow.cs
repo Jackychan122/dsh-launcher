@@ -23,7 +23,10 @@ namespace DshLauncher
             }
             PrepareBrowserProfile();
             string arguments = "--user-data-dir=\"" + BrowserProfileDir + "\" --app=" + url +
-                               " --no-first-run --no-default-browser-check --disable-features=Translate";
+                               " --no-first-run --no-default-browser-check --disable-features=Translate" +
+                               // Closing the window must close the browser: Edge otherwise keeps a
+                               // background process with the profile alive, which a relaunch then meets.
+                               " --disable-background-mode";
             if (!string.IsNullOrEmpty(Settings.BrowserArgs)) arguments += " " + Settings.BrowserArgs;
             Log.Info("opening the app window: " + BrowserExe + " " + Log.HideToken(arguments));
             Process.Start(new ProcessStartInfo(BrowserExe, arguments) { UseShellExecute = false, CreateNoWindow = true });
@@ -40,7 +43,7 @@ namespace DshLauncher
                 if (!File.Exists(preferences))
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(preferences));
-                    File.WriteAllText(preferences, "{\"translate\":{\"enabled\":false}}");
+                    File.WriteAllText(preferences, "{\"translate\":{\"enabled\":false},\"background_mode\":{\"enabled\":false}}");
                     return;
                 }
                 string text = File.ReadAllText(preferences);

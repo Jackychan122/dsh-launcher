@@ -57,12 +57,18 @@ if ($ScreenshotDirectory) { $ScreenshotDirectory = [IO.Path]::GetFullPath($Scree
 $exe = Join-Path $BinaryDirectory 'DSHLauncher.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw "Not found: $exe. Build first with .\build.ps1, or pass -BinaryDirectory." }
 $exe = (Resolve-Path -LiteralPath $exe).Path
-# -ReferencedAssemblies replaces the defaults, so the whole set is named. PowerShell 7 has the
-# drawing types in System.Drawing.Common and System.Drawing.Primitives, Windows PowerShell in System.Drawing.
+# -ReferencedAssemblies replaces the defaults, so the whole set is named. PowerShell 7 splits the
+# drawing types over several assemblies, and the interop one has a different name on every runtime
+# (System.Private.Windows.Core on one, System.Private.Windows.GdiPlus on another): take the paths
+# of all of them from the runtime that is here, after loading the drawing assembly.
 $drawing = if ($PSVersionTable.PSEdition -eq 'Core') {
-    'System.Runtime', 'System.Runtime.Extensions', 'System.Collections', 'System.Linq', 'System.Runtime.InteropServices', 'System.Drawing.Common', 'System.Drawing.Primitives'
+    Add-Type -AssemblyName System.Drawing.Common
+    $framework = Split-Path -Parent ([System.Drawing.Bitmap].Assembly.Location)
+    @('System.Runtime', 'System.Runtime.Extensions', 'System.Collections', 'System.Linq', 'System.Runtime.InteropServices') +
+        @(Get-ChildItem -LiteralPath $framework -Filter 'System.Drawing*.dll' | ForEach-Object FullName) +
+        @(Get-ChildItem -LiteralPath $framework -Filter 'System.Private.Windows*.dll' | ForEach-Object FullName)
 } else {
-    'System', 'System.Core', 'System.Drawing'
+    @('System', 'System.Core', 'System.Drawing')
 }
 Add-Type -Path (Join-Path $PSScriptRoot 'WindowProbe.cs') -ReferencedAssemblies $drawing
 Add-Type -AssemblyName System.Net.Http

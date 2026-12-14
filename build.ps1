@@ -33,7 +33,9 @@ $logo = Join-Path $PSScriptRoot 'src\Assets\icon.png'
 $tempLogo = $null
 if ($IconPath -ne [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'src\Assets\icon.ico'))) {
     try {
-        Add-Type -AssemblyName System.Drawing
+        # PowerShell 7 has the drawing types in System.Drawing.Common, Windows PowerShell in System.Drawing.
+        $drawing = if ($PSVersionTable.PSEdition -eq 'Core') { 'System.Drawing.Common' } else { 'System.Drawing' }
+        Add-Type -AssemblyName $drawing
         $frame = New-Object System.Drawing.Icon($IconPath, 64, 64)
         $bitmap = $frame.ToBitmap()
         $tempLogo = Join-Path ([IO.Path]::GetTempPath()) ('dsh-launcher-logo-' + [Guid]::NewGuid().ToString('N') + '.png')

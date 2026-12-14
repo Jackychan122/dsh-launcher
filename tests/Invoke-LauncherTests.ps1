@@ -41,7 +41,9 @@ if (-not (Test-Path -LiteralPath $exe)) { throw "Not found: $exe. Build first wi
 $exe = (Resolve-Path -LiteralPath $exe).Path
 $mockBin = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'mock-dsh\lib\bin.js')).Path
 
-Add-Type -Path (Join-Path $PSScriptRoot 'WindowProbe.cs') -ReferencedAssemblies System.Drawing
+# PowerShell 7 has the drawing types in System.Drawing.Common, Windows PowerShell in System.Drawing.
+$drawing = if ($PSVersionTable.PSEdition -eq 'Core') { 'System.Drawing.Common' } else { 'System.Drawing' }
+Add-Type -Path (Join-Path $PSScriptRoot 'WindowProbe.cs') -ReferencedAssemblies $drawing
 
 # ------------------------------------------------------------------ the isolated instance
 $listener = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback), 0

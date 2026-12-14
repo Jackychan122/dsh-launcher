@@ -16,7 +16,9 @@ param(
     [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'src\Assets')
 )
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing
+# PowerShell 7 has the drawing types in System.Drawing.Common, Windows PowerShell in System.Drawing.
+$drawing = if ($PSVersionTable.PSEdition -eq 'Core') { 'System.Drawing.Common' } else { 'System.Drawing' }
+Add-Type -AssemblyName $drawing
 
 $Base = 1024
 $Size = $Base * $Supersample          # drawn large, reduced in halves for clean edges at every size

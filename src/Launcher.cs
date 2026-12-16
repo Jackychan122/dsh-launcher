@@ -12,6 +12,11 @@ namespace DshLauncher
         // that window may have been on its way out, and the user must not be left with nothing.
         private static bool adoptedWindow;
 
+        // Set when StartOrShow ended with the app window there. The watch starts from that fact: its
+        // first look takes a scan of the process list, and a window closed in that time has been
+        // closed, not never appeared.
+        private static bool windowSeen;
+
         // Everything that starts, adopts or stops the server runs while holding the startup mutex, so a
         // quick close-and-reopen can neither run two servers at once nor stop the wrong one.
         internal static void Run()
@@ -113,6 +118,7 @@ namespace DshLauncher
                 if (DateTime.UtcNow > appeared) { Log.Info("the app window did not appear"); return; }
                 Thread.Sleep(500);
             }
+            windowSeen = true;
         }
 
         internal static void TryDelete(string path)

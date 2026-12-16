@@ -205,6 +205,16 @@ function Invoke-Target([string]$label, [string]$pointTo) {
         }
         foreach ($launcher in @(Get-LauncherProcess)) { Stop-Process -Id $launcher.ProcessId -Force -ErrorAction SilentlyContinue }
     }
+    # Whether the launcher's log says so already. The file is opened so that the launcher can go on
+    # writing to it while it is read.
+    function Test-LogHasLine([string]$text) {
+        if (-not (Test-Path -LiteralPath $launcherLog)) { return $false }
+        $stream = New-Object System.IO.FileStream($launcherLog, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            $reader = New-Object System.IO.StreamReader($stream)
+            try { return $reader.ReadToEnd().IndexOf($text, [StringComparison]::Ordinal) -ge 0 } finally { $reader.Dispose() }
+        } finally { $stream.Dispose() }
+    }
 
     $names = 'DSH_LAUNCHER_PORT', 'DSH_LAUNCHER_DATA', 'DSH_LAUNCHER_DSH_BIN', 'DSH_LAUNCHER_BROWSER_ARGS', 'DSH_HOME', 'DSH_AGENTS_HOME', 'USERPROFILE'
     $saved = @{}
@@ -286,8 +296,15 @@ function Invoke-Target([string]$label, [string]$pointTo) {
             }
         }
 
-        # 4. Closing the window stops everything.
-        if ($window) { [void][DshLauncher.Tests.WindowProbe]::Close($window.Handle) }
+        # 4. Closing the window stops everything. The window is closed once the launcher says it is
+        #    watching: it has seen the window by then. One closed sooner can be gone before its first
+        #    look while it waited for the window (every half second), which is not what this step is
+        #    about.
+        if ($window) {
+            $watching = [Diagnostics.Stopwatch]::StartNew()
+            while ($watching.Elapsed.TotalSeconds -lt 30 -and -not (Test-LogHasLine 'watching the app window')) { Start-Sleep -Milliseconds 100 }
+            [void][DshLauncher.Tests.WindowProbe]::Close($window.Handle)
+        }
         $closing = [Diagnostics.Stopwatch]::StartNew()
         while ($closing.Elapsed.TotalSeconds -lt 120) {
             if (@(Get-LauncherProcess).Count -eq 0 -and @(Get-ServerProcess).Count -eq 0 -and @(Get-AppWindows).Count -eq 0) {

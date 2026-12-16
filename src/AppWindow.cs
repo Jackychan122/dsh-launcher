@@ -104,7 +104,9 @@ namespace DshLauncher
                 {
                     Log.Info("watching the app window");
                     HashSet<uint> pids = new HashSet<uint>();
-                    bool seenWindow = false;
+                    // Seen already, unless this launch gave up waiting for it: a window that is gone on
+                    // the first look here was closed in between.
+                    bool seenWindow = windowSeen;
                     int closedPolls = 0;
                     DateTime started = DateTime.UtcNow;
                     while (true)

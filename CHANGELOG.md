@@ -19,6 +19,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   behaviour suite try this without waiting four minutes.
 - A process list that could not be read is no longer taken for "no app window": the launcher looks
   again on its next poll instead of stopping the server.
+- A window closed the moment the launcher begins watching it no longer leaves the server running
+  as a hidden one. The launcher had seen the window before it began, but did not start from that
+  fact: a window gone before the watch's first look was taken for one that never appeared, and two
+  minutes later the server was left running. The compatibility check closes the window once the
+  launcher says it is watching, and the behaviour suite closes it at that moment.
 
 ## [1.0.2] - 2026-12-15
 

@@ -31,10 +31,10 @@ param(
     [string]$BinaryDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'out'),
     [ValidateSet('reopen', 'double-launch', 'cancel-splash', 'launch-during-boot', 'adopt-booting-server', 'dead-window',
         'dsh-legacy', 'dsh-entries', 'dsh-relocated', 'dsh-announces-early', 'dsh-dies-after-url', 'browser-args',
-        'minimized-window', 'old-server')]
+        'minimized-window', 'old-server', 'closed-at-once')]
     [string[]]$Scenarios = @('reopen', 'double-launch', 'cancel-splash', 'launch-during-boot', 'adopt-booting-server', 'dead-window',
         'dsh-legacy', 'dsh-entries', 'dsh-relocated', 'dsh-announces-early', 'dsh-dies-after-url', 'browser-args',
-        'minimized-window', 'old-server'),
+        'minimized-window', 'old-server', 'closed-at-once'),
     [double[]]$ReopenDelays = @(0, 0.7, 1.5, 3, 5),
     [string]$ScreenshotDirectory = '',
     [ValidateSet('', 'chrome', 'edge')][string]$Browser = ''
@@ -156,6 +156,15 @@ function Get-LogLength {
 function Get-NewLogLine([int]$mark) {
     Get-Content -LiteralPath $launcherLog -ErrorAction SilentlyContinue | Select-Object -Skip $mark |
         ForEach-Object { $_ -replace '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ', '' }     # without the time it was written
+}
+# Whether a line written after the mark says so. For a look every few milliseconds: the file is
+# opened so that the launcher can go on writing to it while it is read.
+function Test-LogHasLine([int]$mark, [string]$text) {
+    if (-not (Test-Path -LiteralPath $launcherLog)) { return $false }
+    $stream = New-Object System.IO.FileStream($launcherLog, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+    $reader = New-Object System.IO.StreamReader($stream)
+    try { $lines = @($reader.ReadToEnd() -split "`n" | Select-Object -Skip $mark) } finally { $reader.Dispose() }
+    return @($lines | Where-Object { $_ -match $text }).Count -gt 0
 }
 function Test-PortServing {
     try {
@@ -657,6 +666,31 @@ try {
             $starts = @(Get-ServerStart $logMark)
             if ($starts.Count -ne 1) { $problems += "the server was started $($starts.Count) times, not once" }
             Complete-Scenario $name $logMark $ready 'reusing the server that started earlier' 'never became ready' $problems
+        }
+        elseif ($scenario -eq 'closed-at-once') {
+            # The window is closed the moment the launcher says it is watching, before its first look
+            # (a scan of the process list) can have found it. The launcher saw the window before it began
+            # watching, so this is a window that was closed, not one that never appeared: the server
+            # has to stop, not stay behind as a hidden one.
+            $name = 'window closed the moment the launcher watches it'
+            Reset-Tracking
+            $logMark = Get-LogLength
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            [void](Start-Launcher)
+            if (-not (Wait-Until { @(Get-AppWindows).Count -gt 0 } 90)) {
+                Add-Result $name @('no app window appeared') -1 -1; Remove-TestProcess; continue
+            }
+            $window = @(Get-AppWindows)[0]
+            $ready = [Math]::Round($watch.Elapsed.TotalSeconds, 1)
+            $deadline = (Get-Date).AddSeconds(30)
+            while ((Get-Date) -lt $deadline -and -not (Test-LogHasLine $logMark 'watching the app window')) { Start-Sleep -Milliseconds 10 }
+            [void][DshLauncher.Tests.WindowProbe]::Close($window.Handle)
+            $stopped = Wait-Stopped 45
+            $problems = @()
+            $mistaken = @(Get-NewLogLine $logMark | Where-Object { $_ -match 'no app window appeared|did not appear' })
+            if ($mistaken.Count -gt 0) { $problems += 'the launcher took the window for one that never appeared: ' + ($mistaken -join ' | ') }
+            Add-Result $name $problems $ready $stopped
+            if ($problems.Count -gt 0 -or $stopped -lt 0) { Remove-TestProcess }
         }
     }
 }

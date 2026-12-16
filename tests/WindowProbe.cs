@@ -29,6 +29,8 @@ namespace DshLauncher.Tests
 
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int command);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
@@ -112,6 +114,18 @@ namespace DshLauncher.Tests
         public static bool Close(IntPtr handle)
         {
             return PostMessage(handle, 0x0010, IntPtr.Zero, IntPtr.Zero);   // WM_CLOSE
+        }
+
+        // Minimizes a window the way a click on its minimize button does.
+        public static bool Minimize(IntPtr handle)
+        {
+            return ShowWindow(handle, 6);                                   // SW_MINIMIZE
+        }
+
+        // Whether a window is minimized.
+        public static bool IsMinimized(IntPtr handle)
+        {
+            return IsIconic(handle);
         }
     }
 }

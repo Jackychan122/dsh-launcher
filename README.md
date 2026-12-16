@@ -59,6 +59,9 @@ prefer a conventional installer.
    browser profile.
 3. **Watch.** When the window is closed, stops the server and everything it started.
 
+A window that is only minimized counts as open: the server keeps running, and starting the launcher
+again brings the window back.
+
 Closing the window does not stop the server on the spot; that follows two to four seconds later.
 Reopening inside that time reuses the server, and the window is back in about three seconds.
 
@@ -178,6 +181,7 @@ for the test-suite:
 | `DSH_LAUNCHER_BROWSER_ARGS` | none | More arguments for the browser window, appended to the launcher's own, for a machine that needs one: `--disable-gpu`, `--force-device-scale-factor=1.25`. |
 | `DSH_LAUNCHER_BROWSER` | Chrome, or Edge when Edge is the default | The browser to show the window in: a path, or `chrome` or `edge`. |
 | `DSH_LAUNCHER_DATA` | `<exe folder>\data` | Where logs, the pid file and the browser profile live. |
+| `DSH_LAUNCHER_BOOT_TIMEOUT` | `240` | Seconds a server may take to come up. For the test-suite. |
 
 ## DeepSeek Harness releases
 

@@ -40,6 +40,8 @@ DeepSeek Harness 有兩種形態。官方桌面版把 harness 包在 Electron �
 2. **顯示。** 以應用程式模式在 Chrome 或 Edge 開啟該網址：沒有網址列、沒有分頁，使用自己的一份瀏覽器設定檔。
 3. **看守。** 視窗關閉後，停止伺服器以及它啟動的一切。
 
+只是最小化的視窗仍算開著：伺服器會繼續執行，再啟動一次啟動器就會把視窗帶回來。
+
 關閉視窗不會立即停止伺服器；那會在兩到四秒後發生。在這段期間內重新開啟會沿用同一個伺服器，視窗大約三秒後就回來。
 
 ## 需求
@@ -131,6 +133,7 @@ cd dsh-launcher
 | `DSH_LAUNCHER_BROWSER_ARGS` | 無 | 給瀏覽器視窗的額外參數，接在啟動器自己的參數之後，給有需要的機器：`--disable-gpu`、`--force-device-scale-factor=1.25`。 |
 | `DSH_LAUNCHER_BROWSER` | Chrome，或預設瀏覽器是 Edge 時用 Edge | 用哪個瀏覽器顯示視窗：一個路徑，或 `chrome`、`edge`。 |
 | `DSH_LAUNCHER_DATA` | `<exe 所在資料夾>\data` | 日誌、pid 檔與瀏覽器設定檔的存放處。 |
+| `DSH_LAUNCHER_BOOT_TIMEOUT` | `240` | 伺服器啟動所允許的秒數。給測試套件用。 |
 
 ## DeepSeek Harness 各版本
 

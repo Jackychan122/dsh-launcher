@@ -71,9 +71,9 @@ namespace DshLauncher
                 ? null
                 : Path.Combine(Settings.DataDirectory, "browser-" + Path.GetFileNameWithoutExtension(BrowserExe));
 
-            // Already open with a server behind it: bring the window forward. The instance that opened
-            // it is still watching it.
-            List<IntPtr> open = FindAppWindows(ScanBrowserProcesses());
+            // Already open with a server behind it, minimized or not: bring the window forward. The
+            // instance that opened it is still watching it.
+            List<IntPtr> open = FindAppWindows(ScanBrowserProcessesWithRetry() ?? new HashSet<uint>());
             if (open.Count > 0 && (ManagedServerPid() != 0 || IsPortOpen()))
             {
                 Log.Info("app window already open; bringing it to the front");

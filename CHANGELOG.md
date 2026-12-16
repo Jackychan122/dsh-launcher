@@ -7,6 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A minimized window is no longer taken for a closed one. Windows reports a minimized window with the
+  size of its taskbar button, which the window check did not count as the app window, so the launcher
+  stopped the server, and with it whatever the app was running, a few seconds after the window was
+  minimized. The behaviour suite now minimizes the window and starts the launcher again.
+- A launcher-managed server that is serving is reused however long it has been up. Once it was older
+  than the boot timeout it was stopped as one that "never became ready", which is what happened when
+  the launcher was started again while its window was minimized. `DSH_LAUNCHER_BOOT_TIMEOUT` lets the
+  behaviour suite try this without waiting four minutes.
+- A process list that could not be read is no longer taken for "no app window": the launcher looks
+  again on its next poll instead of stopping the server.
+
 ## [1.0.2] - 2026-12-15
 
 ### Added

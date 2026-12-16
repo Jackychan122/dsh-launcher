@@ -38,7 +38,8 @@ namespace DshLauncher
         {
             try
             {
-                if (ScanBrowserProcesses().Count > 0) return;          // in use by a running instance: leave it alone
+                HashSet<uint> inUse = TryScanBrowserProcesses();
+                if (inUse == null || inUse.Count > 0) return;      // in use by a running instance, or unknown: leave it alone
                 string preferences = Path.Combine(BrowserProfileDir, "Default", "Preferences");
                 if (!File.Exists(preferences))
                 {
@@ -69,7 +70,9 @@ namespace DshLauncher
                 DateTime settled = DateTime.UtcNow.AddSeconds(4);
                 while (DateTime.UtcNow < settled)
                 {
-                    if (FindAppWindows(ScanBrowserProcesses()).Count == 0)
+                    HashSet<uint> pids = ScanBrowserProcessesWithRetry();
+                    if (pids == null) continue;                        // could not look: nothing is known about the window yet
+                    if (FindAppWindows(pids).Count == 0)
                     {
                         Log.Info("the window that was adopted closed after all; starting over");
                         try { UnderStartupLock(delegate { StartOrShow(); }); }
@@ -109,7 +112,9 @@ namespace DshLauncher
                         List<IntPtr> windows = FindAppWindows(pids);
                         if (windows.Count == 0)
                         {
-                            pids = ScanBrowserProcesses();             // catch a browser process that appeared later
+                            HashSet<uint> scanned = ScanBrowserProcessesWithRetry();   // catch a browser process that appeared later
+                            if (scanned == null) { Thread.Sleep(2000); continue; }    // could not look: this poll says nothing
+                            pids = scanned;
                             windows = FindAppWindows(pids);
                         }
 
@@ -144,7 +149,9 @@ namespace DshLauncher
             {
                 UnderStartupLock(delegate
                 {
-                    if (FindAppWindows(ScanBrowserProcesses()).Count > 0)
+                    HashSet<uint> pids = ScanBrowserProcessesWithRetry();
+                    if (pids == null) return;                           // could not look: keep watching, look again later
+                    if (FindAppWindows(pids).Count > 0)
                     {
                         Log.Info("the app window was reopened; keeping the server");
                         return;
@@ -168,13 +175,20 @@ namespace DshLauncher
             return closed;
         }
 
-        // Browser processes (and their helpers) that were started with this install's profile directory.
-        private static HashSet<uint> ScanBrowserProcesses()
+        // What the last process scan that could not read the process list said, or null once one has
+        // worked again. The launcher keeps looking for as long as the list stays unreadable, so the
+        // failure goes into the log once, not on every poll.
+        private static string scanFailure;
+
+        // Browser processes (and their helpers) that were started with this install's profile directory,
+        // or null when the process list could not be read. A failed scan says nothing and must never be
+        // taken for "no window": stopping the server aborts whatever the app is running.
+        private static HashSet<uint> TryScanBrowserProcesses()
         {
-            HashSet<uint> pids = new HashSet<uint>();
-            if (BrowserExe == null || BrowserProfileDir == null) return pids;
+            if (BrowserExe == null || BrowserProfileDir == null) return new HashSet<uint>();
             try
             {
+                HashSet<uint> pids = new HashSet<uint>();
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
                     "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='" + Path.GetFileName(BrowserExe) + "'"))
                 using (ManagementObjectCollection found = searcher.Get())
@@ -187,13 +201,36 @@ namespace DshLauncher
                         pids.Add(Convert.ToUInt32(item["ProcessId"]));
                     }
                 }
+                scanFailure = null;
+                return pids;
             }
-            catch (Exception ex) { Log.Info("process scan failed: " + ex.Message); }
-            return pids;
+            catch (Exception ex)
+            {
+                if (scanFailure != ex.Message) { scanFailure = ex.Message; Log.Info("process scan failed: " + ex.Message); }
+                return null;
+            }
         }
 
-        // Visible top-level windows of those processes that are big enough to be the app window (not a
-        // permission prompt or tooltip). Largest first.
+        // The same with a few retries; still null when the process list could not be read at all.
+        private static HashSet<uint> ScanBrowserProcessesWithRetry()
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                HashSet<uint> pids = TryScanBrowserProcesses();
+                if (pids != null || attempt >= 3) return pids;
+                Thread.Sleep(1000);
+            }
+        }
+
+        // The same with "could not read" folded into "none", for callers that only look again afterwards.
+        private static HashSet<uint> ScanBrowserProcesses()
+        {
+            HashSet<uint> pids = TryScanBrowserProcesses();
+            return pids ?? new HashSet<uint>();
+        }
+
+        // Visible top-level windows of those processes that are the app window (not a permission prompt
+        // or tooltip), minimized ones included. Largest first, minimized ones first of all.
         private static List<IntPtr> FindAppWindows(HashSet<uint> pids)
         {
             List<KeyValuePair<long, IntPtr>> found = new List<KeyValuePair<long, IntPtr>>();
@@ -208,11 +245,17 @@ namespace DshLauncher
                     if (!NativeMethods.GetWindowRect(hwnd, out rect)) return true;
                     long width = rect.Right - rect.Left;
                     long height = rect.Bottom - rect.Top;
-                    if (width < 300 || height < 150) return true;
+                    // A minimized window reports the size of its taskbar button, but the app is open as
+                    // far as the user is concerned, so it must not be mistaken for closed.
+                    bool minimized = NativeMethods.IsIconic(hwnd);
+                    if (!minimized && (width < 300 || height < 150)) return true;
                     StringBuilder name = new StringBuilder(128);
                     NativeMethods.GetClassName(hwnd, name, name.Capacity);
                     if (name.ToString() != Settings.WindowClass) return true;
-                    found.Add(new KeyValuePair<long, IntPtr>(width * height, hwnd));
+                    // largest first; a minimized window goes before any visible one, so that bringing
+                    // the app forward restores it rather than raises a dialog that happens to be open
+                    // next to it
+                    found.Add(new KeyValuePair<long, IntPtr>(minimized ? long.MaxValue / 2 + Math.Max(0, width * height) : width * height, hwnd));
                     return true;
                 }, IntPtr.Zero);
             }

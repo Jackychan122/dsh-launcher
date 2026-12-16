@@ -30,9 +30,11 @@
 param(
     [string]$BinaryDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'out'),
     [ValidateSet('reopen', 'double-launch', 'cancel-splash', 'launch-during-boot', 'adopt-booting-server', 'dead-window',
-        'dsh-legacy', 'dsh-entries', 'dsh-relocated', 'dsh-announces-early', 'dsh-dies-after-url', 'browser-args')]
+        'dsh-legacy', 'dsh-entries', 'dsh-relocated', 'dsh-announces-early', 'dsh-dies-after-url', 'browser-args',
+        'minimized-window', 'old-server')]
     [string[]]$Scenarios = @('reopen', 'double-launch', 'cancel-splash', 'launch-during-boot', 'adopt-booting-server', 'dead-window',
-        'dsh-legacy', 'dsh-entries', 'dsh-relocated', 'dsh-announces-early', 'dsh-dies-after-url', 'browser-args'),
+        'dsh-legacy', 'dsh-entries', 'dsh-relocated', 'dsh-announces-early', 'dsh-dies-after-url', 'browser-args',
+        'minimized-window', 'old-server'),
     [double[]]$ReopenDelays = @(0, 0.7, 1.5, 3, 5),
     [string]$ScreenshotDirectory = '',
     [ValidateSet('', 'chrome', 'edge')][string]$Browser = ''
@@ -71,7 +73,7 @@ $serverLog = Join-Path $dataDirectory 'server.log'
 $browserProfileMarker = Join-Path $dataDirectory 'browser-'
 
 $savedEnvironment = @{}
-foreach ($name in @('DSH_LAUNCHER_PORT', 'DSH_LAUNCHER_DATA', 'DSH_LAUNCHER_DSH_BIN', 'DSH_LAUNCHER_BROWSER_ARGS', 'DSH_LAUNCHER_BROWSER', 'MOCK_DSH_BOOT_MS', 'MOCK_DSH_STYLE', 'MOCK_DSH_LISTEN_DELAY_MS')) {
+foreach ($name in @('DSH_LAUNCHER_PORT', 'DSH_LAUNCHER_DATA', 'DSH_LAUNCHER_DSH_BIN', 'DSH_LAUNCHER_BROWSER_ARGS', 'DSH_LAUNCHER_BROWSER', 'MOCK_DSH_BOOT_MS', 'MOCK_DSH_STYLE', 'MOCK_DSH_LISTEN_DELAY_MS', 'DSH_LAUNCHER_BOOT_TIMEOUT')) {
     $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 [Environment]::SetEnvironmentVariable('DSH_LAUNCHER_PORT', "$port", 'Process')
@@ -321,10 +323,11 @@ function Invoke-Once([string]$name, [string]$expect = '', [string]$absent = '') 
     Add-Result $name $problems $ready $stopped
     if ($problems.Count -gt 0 -or $stopped -lt 0) { Remove-TestProcess }
 }
-# Checks the settled state, closes the window and checks that everything stops.
-function Complete-Scenario([string]$scenario, [int]$logMark, [double]$ready, [string]$expect = '', [string]$absent = '') {
+# Checks the settled state, closes the window and checks that everything stops. Problems found on
+# the way (-Problems) are reported with the rest.
+function Complete-Scenario([string]$scenario, [int]$logMark, [double]$ready, [string]$expect = '', [string]$absent = '', [string[]]$problemsSoFar = @()) {
     Wait-Settled
-    $problems = @(Get-Problem $logMark $expect $absent)
+    $problems = @($problemsSoFar) + @(Get-Problem $logMark $expect $absent)
     Close-App
     $stopped = Wait-Stopped 45
     Add-Result $scenario $problems $ready $stopped
@@ -360,6 +363,7 @@ try {
         Use-Dsh $mockBin 'modern'
         Set-BootTime 1500
         [Environment]::SetEnvironmentVariable('DSH_LAUNCHER_BROWSER_ARGS', $null, 'Process')
+        [Environment]::SetEnvironmentVariable('DSH_LAUNCHER_BOOT_TIMEOUT', $null, 'Process')
 
         if ($scenario -eq 'reopen') {
             # Closing the window does not stop the server at once (the monitor looks every two seconds),
@@ -588,6 +592,71 @@ try {
             $stopped = Wait-Stopped 45
             Add-Result $name $problems $ready $stopped
             if ($problems.Count -gt 0 -or $stopped -lt 0) { Remove-TestProcess }
+        }
+        elseif ($scenario -eq 'minimized-window') {
+            # The window is minimized while something else is done, and later the launcher is started
+            # again to get it back. A minimized window reports the size of its taskbar button, which
+            # must not be taken for a window that is gone: the server, and whatever the app is running
+            # in it, has to stay.
+            $name = 'window minimized, then the launcher started again'
+            Reset-Tracking
+            $logMark = Get-LogLength
+            [void](Start-Launcher)
+            $ready = Wait-Ready 60
+            if ($ready -lt 0) { Add-Result $name @('never became ready') $ready -1; Remove-TestProcess; continue }
+            Wait-Settled
+            $windows = @(Get-AppWindows)
+            $servers = @(Get-ServerProcess)
+            if ($windows.Count -ne 1 -or $servers.Count -ne 1) { Add-Result $name @('not one window over one server to begin with') $ready -1; Remove-TestProcess; continue }
+            $window = $windows[0].Handle
+            $serverBefore = $servers[0].ProcessId
+            [void][DshLauncher.Tests.WindowProbe]::Minimize($window)
+            Start-Sleep -Seconds 9                         # longer than the polls after which a closed window stops the server
+            $problems = @()
+            if (-not [DshLauncher.Tests.WindowProbe]::IsMinimized($window)) { $problems += 'the window did not stay minimized' }
+            $servers = @(Get-ServerProcess)
+            if ($servers.Count -ne 1 -or $servers[0].ProcessId -ne $serverBefore) { $problems += 'the server was stopped while the window was minimized' }
+            if (@(Get-LauncherProcess).Count -ne 1) { $problems += 'the launcher is not watching the minimized window any more' }
+            $said = @(Get-NewLogLine $logMark | Where-Object { $_ -match 'app window closed|stopping the server' })
+            if ($said.Count -gt 0) { $problems += 'while the window was minimized, the log says: ' + ($said -join ' | ') }
+            [void](Start-Launcher)                        # as the user does to get the window back
+            $restored = Wait-Until { -not [DshLauncher.Tests.WindowProbe]::IsMinimized($window) } 30
+            if (-not $restored) {
+                $problems += 'starting the launcher again did not bring the minimized window back'
+                [void][DshLauncher.Tests.WindowProbe]::Close($window)     # not to leave it for the next scenario
+            }
+            Complete-Scenario $name $logMark $ready 'app window already open; bringing it to the front' 'never became ready' $problems
+        }
+        elseif ($scenario -eq 'old-server') {
+            # The launcher that watched the window is ended, and the window is closed after that:
+            # nothing stops the server now. Started again later, the launcher meets a server that has
+            # been up for longer than a boot takes. One that is serving must be reused, with whatever
+            # the app is still running in it, not stopped as one that never became ready.
+            [Environment]::SetEnvironmentVariable('DSH_LAUNCHER_BOOT_TIMEOUT', '10', 'Process')
+            $name = 'watcher ended, window closed later, launched again'
+            Reset-Tracking
+            $logMark = Get-LogLength
+            $first = Start-Launcher
+            $ready = Wait-Ready 60
+            if ($ready -lt 0) { Add-Result $name @('never became ready') $ready -1; Remove-TestProcess; continue }
+            Wait-Settled
+            $servers = @(Get-ServerProcess)
+            if ($servers.Count -ne 1) { Add-Result $name @('not one server to begin with') $ready -1; Remove-TestProcess; continue }
+            $serverBefore = $servers[0].ProcessId
+            Stop-Process -Id $first.Id -Force                         # the watcher is gone ...
+            Close-App                                                   # ... so this leaves the server running
+            Start-Sleep -Seconds 14                                      # by now the server is older than the boot timeout
+            $problems = @()
+            $servers = @(Get-ServerProcess)
+            if ($servers.Count -ne 1 -or $servers[0].ProcessId -ne $serverBefore) { $problems += 'closing the window stopped the server although nothing was watching it' }
+            [void](Start-Launcher)
+            $ready = Wait-Ready 90
+            if ($ready -lt 0) { Add-Result $name ($problems + @('the relaunch never became ready')) $ready -1; Remove-TestProcess; continue }
+            $servers = @(Get-ServerProcess)
+            if ($servers.Count -ne 1 -or $servers[0].ProcessId -ne $serverBefore) { $problems += 'the server that was serving was replaced instead of reused' }
+            $starts = @(Get-ServerStart $logMark)
+            if ($starts.Count -ne 1) { $problems += "the server was started $($starts.Count) times, not once" }
+            Complete-Scenario $name $logMark $ready 'reusing the server that started earlier' 'never became ready' $problems
         }
     }
 }

@@ -38,11 +38,22 @@ namespace DshLauncher
             {
                 DateTime? processStarted = ProcessStartTime(pid);
                 if (processStarted.HasValue) bootDeadline = processStarted.Value.Add(Settings.BootTimeout);
-                if (bootDeadline < DateTime.UtcNow)
+                // Only a server that is not listening can have failed to come up. One that has been up
+                // for longer than a boot takes and is listening is serving (perhaps behind a window that
+                // is merely minimized), so it must never be stopped as "never became ready": that
+                // aborts whatever the app is running in it.
+                if (bootDeadline < DateTime.UtcNow && !portOpen)
                 {
                     Log.Info("the server started earlier (pid " + pid + ") never became ready; starting a new one");
                     StopServer(pid);
                     adopted = false;
+                }
+                else if (bootDeadline < DateTime.UtcNow)
+                {
+                    string ready = ReadUrlFile() ?? FindUrlInLog(processStarted ?? DateTime.MinValue.AddDays(1));
+                    if (ready != null) WriteUrlFile(ready); else ready = Settings.BaseUrl;   // authenticated by the browser cookie
+                    Log.Info("reusing the server that started earlier (pid " + pid + ")");
+                    return ready;
                 }
                 else
                 {

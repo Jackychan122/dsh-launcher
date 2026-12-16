@@ -17,7 +17,7 @@ namespace DshLauncher
         // How long a server may take to print its URL, and how long the browser may take to show the
         // window. A browser on a busy machine (a CI runner with a second job next to it) has been
         // seen to need more than a minute for its first window; giving up at 60 s was too soon.
-        internal static readonly TimeSpan BootTimeout = TimeSpan.FromSeconds(240);
+        internal static readonly TimeSpan BootTimeout = ResolveBootTimeout();
         internal static readonly TimeSpan WindowTimeout = TimeSpan.FromSeconds(120);
 
         internal static readonly string ExeDirectory = AppDomain.CurrentDomain.BaseDirectory;
@@ -56,6 +56,16 @@ namespace DshLauncher
         {
             int port;
             return int.TryParse(Environment.GetEnvironmentVariable("DSH_LAUNCHER_PORT"), out port) && port > 0 && port < 65536 ? port : DefaultPort;
+        }
+
+        // DSH_LAUNCHER_BOOT_TIMEOUT: how long a server may take to come up, in seconds. For the
+        // test-suite, which has no four minutes to spare for a server that is "older than a boot".
+        private static TimeSpan ResolveBootTimeout()
+        {
+            int seconds;
+            return int.TryParse(Environment.GetEnvironmentVariable("DSH_LAUNCHER_BOOT_TIMEOUT"), out seconds) && seconds > 0
+                ? TimeSpan.FromSeconds(seconds)
+                : TimeSpan.FromSeconds(240);
         }
 
         private static string InstanceKey()
